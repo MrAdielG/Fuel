@@ -1,6 +1,8 @@
 # Fuel
 Termux TUI app to control fuel usage
 
+<img width="534" height="968" alt="image" src="https://github.com/user-attachments/assets/14d71250-3f27-44b5-b812-e7a81cfd1c98" />
+
 It uses Textualize to render TUI.
 
 App is pretty straight forward. 
