@@ -55,7 +55,7 @@ class InputApp(App):
         text-style: bold;
     }
 
-    #kms_gastos {
+    #run_kms {
         text-align: left;
         text-style: italic;
     }
@@ -63,27 +63,27 @@ class InputApp(App):
 
     def compose(self) -> ComposeResult:
         try:
-            self.arquivo = Path.home() / "docs/abastecimentos.txt"
-            with open(self.arquivo) as f:
-                linhas = f.readlines()
-            self.km_anterior = linhas[1][:6]
-            self.conteudo = self.arquivo.read_text()
+            self.file = Path.home() / ".refuels.txt"
+            with open(self.file) as f:
+                lines = f.readlines()
+            self.old_km = lines[1][:6]
+            self.content = self.file.read_text()
         except FileNotFoundError:
-            self.conteudo = ""
-            self.km_anterior = "156154"
+            self.content = ""
+            self.old_km = "156154" ## Default value
         self.lts = ""
-        self.rs = ""
+        self.price = ""
         with Container():
             with Horizontal():
-                yield Input(value=self.km_anterior[:4], id="kms", select_on_focus=False, restrict=r"\d*,?\d*(?: \d*,?\d*)*$")
+                yield Input(value=self.old_km[:4], id="kms", select_on_focus=False, restrict=r"\d*,?\d*(?: \d*,?\d*)*$")
                 yield Label("KMS")
             with Horizontal():
-                yield Input(value="0,00", id="rs", restrict=r"\d*,?\d*(?: \d*,?\d*)*$")
-                yield Label("R$")
+                yield Input(value="0.00", id="price", restrict=r"\d*,?\d*(?: \d*,?\d*)*$")
+                yield Label("$")
             with Horizontal():
-                yield Input(value="0,00", id='lts', restrict=r"\d*,?\d*(?: \d*,?\d*)*$")
+                yield Input(value="0.00", id='lts', restrict=r"\d*,?\d*(?: \d*,?\d*)*$")
                 yield Label("LTS")
-            yield Label("", id="kms_gastos")
+            yield Label("", id="run_kms")
 
         with Container(id="numeros"):
             yield Digits("1", id="number-1", classes="number")
@@ -95,50 +95,50 @@ class InputApp(App):
             yield Digits("7", id="number-7", classes="number")
             yield Digits("8", id="number-8", classes="number")
             yield Digits("9", id="number-9", classes="number")
-            yield Button("CANCELAR", id="equals")
+            yield Button("CANCEL")
             yield Digits("0", id="number-0", classes="number")
-            yield Button("FINALIZAR", id="end")
+            yield Button("FINISH", id="end")
 
-    def inserir_numero(self, numero):
-        self.digitos += str(numero)
-        return f"{int(self.digitos) / 100:.2f}".replace(".", ",")
+    def insert_number(self, number):
+        self.digits += str(number)
+        return f"{int(self.digits) / 100:.2f}"
 
     def on_mount(self):
         self.query_one(Label).loading = True
 
     def on_input_changed(self, event: Input.Changed):
-        self.valores = self.query(Input)
-        if all(valor.value not in ["0,00", "0,0", "0", ",0", ",", "0,", ""] for valor in self.valores):
-            self.gasto = (float(self.valores[0].value.replace(",",".")) - float(self.km_anterior)) / float(self.valores[2].value.replace(",","."))
+        self.values = self.query(Input)
+        if all(value.value not in ["0.00", "0.0", "0", ".0", ".", "0.", ""] for value in self.values):
+            self.spent = (float(self.values[0].value) - float(self.old_km)) / float(self.values[2].value)
             self.query_one(Label).loading = False
-            self.query_one(Label).update(f"Quilômetros rodados por litro: {self.gasto}".replace(".",","))
+            self.query_one(Label).update(f"KMs/Lt: {self.spent}")
 
     def on_button_pressed(self, event: Button.Pressed):
         if not self.query_one(Label).loading:
             if event.button.id == "end":
-                texto = f"{str(dt.today().strftime("%d/%m"))}\n{self.valores[0].value} kms\n{self.valores[1].value} rs\n{self.valores[2].value} lts\n{self.gasto}"
-                texto = texto + "\n\n" + self.conteudo
-                with open(self.arquivo, "w") as f:
-                    f.write(texto)
+                text = f"{str(dt.today().strftime("%m/%d"))}\n{self.values[0].value} kms\n${self.values[1].value}\n{self.values[2].value} lts\n{self.spent}"
+                text = text + "\n\n" + self.content
+                with open(self.file, "w") as f:
+                    f.write(text)
         self.exit()
 
     def on_click(self, event: Click):
         if event.widget.has_class("number"):
-            input_com_foco = self.app.focused.id
-            numero = event.widget.id[-1]
+            focused_input = self.app.focused.id
+            number = event.widget.id[-1]
 
-            if input_com_foco  == "lts":
-                self.lts += str(numero)
-                valor_atual = f"{int(self.lts) / 100:.2f}".replace(".", ",")
-                self.query_one(f"#{input_com_foco}").replace(valor_atual, 0, len(self.query_one(f"#{input_com_foco}").value))
+            if focused_input  == "lts":
+                self.lts += str(number)
+                current_value = f"{int(self.lts) / 100:.2f}"
+                self.query_one(f"#{focused_input}").replace(current_value, 0, len(self.query_one(f"#{focused_input}").value))
 
-            elif input_com_foco  == "rs":
-                self.rs += str(numero)
-                valor_atual = f"{int(self.rs) / 100:.2f}".replace(".", ",")
-                self.query_one(f"#{input_com_foco}").replace(valor_atual, 0, len(self.query_one(f"#{input_com_foco}").value))
+            elif focused_input  == "price":
+                self.price += str(number)
+                current_value = f"{int(self.price) / 100:.2f}"
+                self.query_one(f"#{focused_input}").replace(current_value, 0, len(self.query_one(f"#{focused_input}").value))
                 
             else:
-                self.query_one(f"#{input_com_foco}").insert(numero, self.query_one(f"#{input_com_foco}").cursor_position)
+                self.query_one(f"#{focused_input}").insert(number, self.query_one(f"#{focused_input}").cursor_position)
         
 
 if __name__ == '__main__':
